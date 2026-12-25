@@ -201,6 +201,6 @@ See `docs/vtmd/` for the full specification.
 | `usecases/` | Unit — mock services | Vitest + vi.mock |
 | `services/` | Unit — mock repositories | Vitest + vi.mock |
 | `repositories/` | Integration — mock Tauri invoke | Vitest |
-| `ui/` | Component — render and events | Web Test Runner |
+| `ui/` | Component — state and events that can lose user work | Vitest + happy-dom (`// @vitest-environment happy-dom`) |
 
 Test files live next to source files: `SpendBloodUseCase.ts` → `SpendBloodUseCase.test.ts`

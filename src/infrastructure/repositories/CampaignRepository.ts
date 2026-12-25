@@ -28,6 +28,10 @@ export class CampaignRepository {
     return this.client.listFolderTree(folderPath)
   }
 
+  watchFolder(folderPath: string, onPaths: (paths: string[]) => void): Promise<() => void> {
+    return this.client.watchFolder(folderPath, onPaths)
+  }
+
   createDirectory(path: string): Promise<void> {
     return this.client.createDirectory(path)
   }

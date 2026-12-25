@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { appConfigDir } from '@tauri-apps/api/path'
-import { readTextFile, readDir, writeTextFile, mkdir, exists } from '@tauri-apps/plugin-fs'
+import { readTextFile, readDir, writeTextFile, mkdir, exists, watch } from '@tauri-apps/plugin-fs'
 import { FolderNode } from '../../domain/campaign/models/FolderNode'
 import { FileEntry } from '../../domain/campaign/models/FileEntry'
 import { VtmdType } from '../../domain/campaign/models/VtmdType'
@@ -89,6 +89,24 @@ export class TauriClient {
       return { name, path: folderPath, files, children }
     } catch (cause) {
       const msg = `[TauriClient.listFolderTree] folderPath="${folderPath}" → ${cause}`
+      console.error(msg, cause)
+      throw new Error(msg, { cause })
+    }
+  }
+
+  async watchFolder(folderPath: string, onPaths: (paths: string[]) => void): Promise<() => void> {
+    try {
+      return await watch(
+        folderPath,
+        event => {
+          // Listing the tree reads every file, so reacting to reads would refresh forever.
+          if (typeof event.type === 'object' && 'access' in event.type) return
+          onPaths(event.paths)
+        },
+        { recursive: true, delayMs: 500 },
+      )
+    } catch (cause) {
+      const msg = `[TauriClient.watchFolder] folderPath="${folderPath}" → ${cause}`
       console.error(msg, cause)
       throw new Error(msg, { cause })
     }

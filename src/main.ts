@@ -10,6 +10,7 @@ import { ListFolderTreeUseCase } from './domain/campaign/usecases/ListFolderTree
 import { CreateVtmdFileUseCase } from './domain/campaign/usecases/CreateVtmdFileUseCase'
 import { CreateDirectoryUseCase } from './domain/campaign/usecases/CreateDirectoryUseCase'
 import { ParseCampaignMapUseCase } from './domain/campaign/usecases/ParseCampaignMapUseCase'
+import { WatchCampaignFolderUseCase } from './domain/campaign/usecases/WatchCampaignFolderUseCase'
 import { MapDocumentParserService } from './domain/campaign/services/MapDocumentParserService'
 import { CampaignBLC } from './domain/campaign/CampaignBLC'
 import { DiceRollerService } from './domain/combat/services/DiceRollerService'
@@ -41,6 +42,7 @@ const createVtmdFile = new CreateVtmdFileUseCase(campaignRepository, templateSer
 const createDirectory = new CreateDirectoryUseCase(campaignRepository)
 const mapDocumentParserService = new MapDocumentParserService()
 const parseCampaignMap = new ParseCampaignMapUseCase(mapDocumentParserService)
+const watchCampaignFolder = new WatchCampaignFolderUseCase(campaignRepository)
 const campaignBLC = new CampaignBLC(
   openVtmdFile,
   openCampaignFolder,
@@ -51,6 +53,7 @@ const campaignBLC = new CampaignBLC(
   createVtmdFile,
   createDirectory,
   parseCampaignMap,
+  watchCampaignFolder,
 )
 
 const diceRollerService = new DiceRollerService()

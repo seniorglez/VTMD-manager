@@ -230,9 +230,64 @@ export class VtmSidebar extends LitElement {
   @state() private loading = false
   @state() private creatingBusy = false
 
+  private _stopWatching: (() => void) | null = null
+  private _watchId = 0
+  private _refreshing = false
+  private _refreshPending = false
+
   connectedCallback() {
     super.connectedCallback()
     this._openLastFolder()
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback()
+    this._unwatch()
+  }
+
+  private _unwatch() {
+    this._watchId++
+    this._stopWatching?.()
+    this._stopWatching = null
+  }
+
+  private async _watch(folder: string) {
+    this._unwatch()
+    const id = this._watchId
+    try {
+      const stop = await this.blc.watchFolder(folder, paths => this._onFilesChanged(paths))
+      // Another folder was opened (or the sidebar removed) while the watcher was starting.
+      if (id !== this._watchId) stop()
+      else this._stopWatching = stop
+    } catch (e) {
+      if (id === this._watchId) this.errorMsg = `El refresco automático no está disponible: ${e}`
+    }
+  }
+
+  private _onFilesChanged(paths: string[]) {
+    void this._refreshTree()
+    this.dispatchEvent(
+      new CustomEvent<string[]>('campaign-files-changed', { detail: paths, bubbles: true, composed: true }),
+    )
+  }
+
+  private async _refreshTree() {
+    if (this._refreshing) {
+      this._refreshPending = true
+      return
+    }
+    this._refreshing = true
+    do {
+      this._refreshPending = false
+      const root = this.rootPath
+      try {
+        const tree = await this.blc.listFolderTree(root)
+        if (root === this.rootPath) this.tree = tree
+      } catch {
+        // Something vanished mid-listing — keep the previous tree.
+      }
+    } while (this._refreshPending)
+    this._refreshing = false
   }
 
   private async _openLastFolder() {
@@ -248,9 +303,11 @@ export class VtmSidebar extends LitElement {
   }
 
   private async _openFolder(folder: string) {
+    this._unwatch()
     this.rootPath = folder
     this.tree = await this.blc.listFolderTree(folder)
     this.openDirs = new Set([folder])
+    await this._watch(folder)
   }
 
   private async handleSelectFolder() {

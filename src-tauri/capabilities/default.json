@@ -33,6 +33,16 @@
         { "path": "$DOCUMENT/**" }
       ]
     },
+    "fs:allow-unwatch",
+    {
+      "identifier": "fs:allow-watch",
+      "allow": [
+        { "path": "$HOME/**" },
+        { "path": "$TEMP/**" },
+        { "path": "$DESKTOP/**" },
+        { "path": "$DOCUMENT/**" }
+      ]
+    },
     {
       "identifier": "fs:allow-write-text-file",
       "allow": [

@@ -1,7 +1,7 @@
 import { LitElement, html, css } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
 import { unsafeHTML } from 'lit/directives/unsafe-html.js'
-import { CampaignBLC, VtmdError, VtmdType, CampaignMap } from '../../domain/campaign/CampaignBLC'
+import { CampaignBLC, VtmdError, VtmdType, VtmdDocument, CampaignMap } from '../../domain/campaign/CampaignBLC'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { resolveRelativePath } from './resolvePath'
 import { VtmMapViewer } from './vtm-map-viewer'
@@ -55,6 +55,7 @@ export class VtmViewer extends LitElement {
       background: #8b0000;
       flex-shrink: 0;
     }
+    .disk-notice { font-size: 0.75rem; color: #c8963a; }
     /* ── View area ── */
     .content-area {
       flex: 1;
@@ -306,7 +307,9 @@ export class VtmViewer extends LitElement {
   @state() private mapSvg = ''
   @state() private draftMapData: CampaignMap | null = null
   @state() private mapDraftError = ''
+  @state() private changedOnDisk = false
   private _loadedSvgPath = ''
+  private _requestedPath = ''
 
   private _onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 's' && (e.ctrlKey || e.metaKey) && this.editMode) {
@@ -372,6 +375,8 @@ export class VtmViewer extends LitElement {
     this.draftMapData = null
     this.mapDraftError = ''
     this._loadedSvgPath = ''
+    this.changedOnDisk = false
+    this._requestedPath = path
     try {
       const result = await this.blc.openFile(path)
       if (result.isErr()) {
@@ -383,30 +388,74 @@ export class VtmViewer extends LitElement {
         return
       }
 
-      const doc = result.value
-      this.draftContent = doc.rawContent
-      this.originalContent = doc.rawContent
-      this.currentPath = path
-
-      if (doc.type === VtmdType.Map) {
-        const mapResult = this.blc.parseMap(doc)
-        if (mapResult.isErr()) {
-          this.errorMsg = 'El fichero de mapa no es válido'
-          this.errorDetail = `VtmdError: ${mapResult.error}\npath: ${path}`
-          return
-        }
-        this.mapData = mapResult.value
-        this.renderedHtml = ''
-        await this._loadMapAsset(path, this.mapData)
-      } else {
-        this.renderedHtml = this.blc.render(doc)
-      }
+      await this._showDocument(path, result.value)
     } catch (e) {
       this.errorMsg = 'Error inesperado al cargar el fichero'
       this.errorDetail = String(e)
     } finally {
       this.loading = false
     }
+  }
+
+  private async _showDocument(path: string, doc: VtmdDocument): Promise<void> {
+    this.draftContent = doc.rawContent
+    this.originalContent = doc.rawContent
+    this.currentPath = path
+
+    if (doc.type === VtmdType.Map) {
+      const mapResult = this.blc.parseMap(doc)
+      if (mapResult.isErr()) {
+        this.errorMsg = 'El fichero de mapa no es válido'
+        this.errorDetail = `VtmdError: ${mapResult.error}\npath: ${path}`
+        return
+      }
+      this.mapData = mapResult.value
+      this.renderedHtml = ''
+      await this._loadMapAsset(path, this.mapData)
+    } else {
+      this.mapData = null
+      this.renderedHtml = this.blc.render(doc)
+    }
+  }
+
+  /** Picks up external changes. Never touches a draft: while editing it only raises a notice. */
+  async refreshFromDisk(): Promise<void> {
+    const path = this._requestedPath
+    if (!path || this.loading || this.saving) return
+    try {
+      const content = await this.blc.readAsset(path)
+      if (this.loading || this.saving) return
+
+      const changed = content !== this.originalContent
+      if (this.editMode) {
+        this.changedOnDisk = changed
+        await this._refreshMapAsset()
+        return
+      }
+      if (!changed && !this.errorMsg) {
+        await this._refreshMapAsset()
+        return
+      }
+
+      const result = await this.blc.openFile(path)
+      if (result.isErr() || this.loading || this.saving) return
+      if (this.editMode) {
+        this.changedOnDisk = result.value.rawContent !== this.originalContent
+        return
+      }
+      this.errorMsg = ''
+      this.errorDetail = ''
+      await this._showDocument(path, result.value)
+    } catch {
+      // Deleted or unreadable — keep showing the last known content.
+    }
+  }
+
+  private async _refreshMapAsset(): Promise<void> {
+    const svgPath = this._loadedSvgPath
+    if (!svgPath) return
+    const svg = await this.blc.readAsset(svgPath)
+    if (svgPath === this._loadedSvgPath) this.mapSvg = svg
   }
 
   private _emitDirty(dirty: boolean) {
@@ -431,6 +480,10 @@ export class VtmViewer extends LitElement {
     this.draftMapData = this.mapData
     this.mapDraftError = ''
     this._emitDirty(false)
+    if (this.changedOnDisk) {
+      this.changedOnDisk = false
+      void this.refreshFromDisk()
+    }
   }
 
   private async _save() {
@@ -443,6 +496,7 @@ export class VtmViewer extends LitElement {
         () => {
           this.originalContent = this.draftContent
           this.editMode = false
+          this.changedOnDisk = false
           this._emitDirty(false)
           if (this.mapData) {
             const body = this.draftContent.split('\n').slice(1).join('\n').trimStart()
@@ -544,6 +598,10 @@ export class VtmViewer extends LitElement {
           ${this.editMode ? html`
             ${this._hasUnsavedChanges ? html`<span class="unsaved-dot" title="Cambios sin guardar"></span>` : ''}
             ${this.saveError ? html`<span style="font-size:0.75rem;color:#c0392b">${this.saveError}</span>` : ''}
+            ${this.changedOnDisk ? html`
+              <span class="disk-notice" title="Si guardas, tu versión sobrescribirá la del disco">El fichero ha cambiado en disco</span>
+              <button class="toolbar-btn" title="Descarta tu borrador y carga la versión del disco" @click=${this._discard}>Recargar</button>
+            ` : ''}
             <button class="toolbar-btn" @click=${this._discard}>Descartar</button>
             <button class="toolbar-btn primary" ?disabled=${this.saving} @click=${this._save}>
               ${this.saving ? 'Guardando…' : 'Guardar'}

@@ -95,6 +95,10 @@ export class VtmApp extends LitElement {
     return this._openFileAsTab((e as CustomEvent<string>).detail)
   }
 
+  private handleFilesChanged() {
+    this.viewers.forEach(viewer => { void viewer.refreshFromDisk() })
+  }
+
   private handleOpenMapImport(e: Event) {
     this.mapImportFolder = (e as CustomEvent<string>).detail
   }
@@ -148,6 +152,7 @@ export class VtmApp extends LitElement {
       >
         <vtm-sidebar
           .blc=${this.campaignBlc}
+          @campaign-files-changed=${this.handleFilesChanged}
         ></vtm-sidebar>
 
         <div
