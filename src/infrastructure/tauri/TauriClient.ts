@@ -78,6 +78,8 @@ export class TauriClient {
       const children: FolderNode[] = []
       for (const entry of entries) {
         if (typeof entry.name !== 'string') continue
+        // Tauri's scopes reject dotfiles on Unix, so descending into `.git` would fail the whole tree.
+        if (entry.name.startsWith('.')) continue
         if (entry.isDirectory) {
           children.push(await this.listFolderTree(`${folderPath}/${entry.name}`))
         } else if (entry.name.endsWith('.vtmd') && entry.name.replace(/\.vtmd$/, '')) {

@@ -1,8 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { watch, WatchEvent } from '@tauri-apps/plugin-fs'
+import { watch, readDir, readTextFile, DirEntry, WatchEvent } from '@tauri-apps/plugin-fs'
 import { TauriClient } from './TauriClient'
 
-vi.mock('@tauri-apps/plugin-fs', () => ({ watch: vi.fn() }))
+vi.mock('@tauri-apps/plugin-fs', () => ({ watch: vi.fn(), readDir: vi.fn(), readTextFile: vi.fn() }))
 
 const watchMock = vi.mocked(watch)
 
@@ -48,5 +48,55 @@ describe('TauriClient.watchFolder', () => {
     await expect(new TauriClient().watchFolder('/camp', vi.fn())).rejects.toThrow(
       '[TauriClient.watchFolder] folderPath="/camp" → forbidden',
     )
+  })
+})
+
+describe('TauriClient.listFolderTree', () => {
+  const readDirMock = vi.mocked(readDir)
+  const dir = (name: string): DirEntry => ({ name, isDirectory: true, isFile: false, isSymlink: false })
+  const file = (name: string): DirEntry => ({ name, isDirectory: false, isFile: true, isSymlink: false })
+
+  /** Any folder missing from `folders` is rejected, as Tauri does with paths outside the scope. */
+  function givenFolders(folders: Record<string, DirEntry[]>) {
+    readDirMock.mockImplementation(async path => {
+      const entries = folders[String(path)]
+      if (!entries) throw `forbidden path: ${path}`
+      return entries
+    })
+  }
+
+  beforeEach(() => {
+    readDirMock.mockReset()
+    vi.mocked(readTextFile).mockResolvedValue('# vtmd:npc\n')
+  })
+
+  it('lists a campaign under git without reading .git', async () => {
+    givenFolders({ '/camp': [dir('.git'), dir('npcs'), file('a.vtmd')], '/camp/npcs': [] })
+    const tree = await new TauriClient().listFolderTree('/camp')
+    expect(tree.children.map(c => c.name)).toEqual(['npcs'])
+    expect(tree.files).toEqual([{ path: '/camp/a.vtmd', type: 'npc' }])
+    expect(readDirMock).not.toHaveBeenCalledWith('/camp/.git')
+  })
+
+  it('skips hidden folders inside subfolders', async () => {
+    givenFolders({ '/camp': [dir('npcs')], '/camp/npcs': [dir('.obsidian')] })
+    const tree = await new TauriClient().listFolderTree('/camp')
+    expect(tree.children[0]!.children).toEqual([])
+  })
+
+  it('skips hidden files', async () => {
+    givenFolders({ '/camp': [file('.borrador.vtmd')] })
+    expect((await new TauriClient().listFolderTree('/camp')).files).toEqual([])
+  })
+
+  it('lists a root that lives inside a hidden folder', async () => {
+    givenFolders({ '/home/.camps/one': [file('a.vtmd')] })
+    expect((await new TauriClient().listFolderTree('/home/.camps/one')).files).toHaveLength(1)
+  })
+
+  it('still throws when a visible folder cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    givenFolders({ '/camp': [dir('npcs')] })
+    await expect(new TauriClient().listFolderTree('/camp')).rejects.toThrow('forbidden path: /camp/npcs')
   })
 })
