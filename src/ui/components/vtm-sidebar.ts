@@ -3,6 +3,7 @@ import { customElement, property, state } from 'lit/decorators.js'
 import { CampaignBLC, FolderNode, FileEntry } from '../../domain/campaign/CampaignBLC'
 import { VtmdType } from '../../domain/campaign/CampaignBLC'
 import { typeDotStyles } from './typeDotStyles'
+import { typeDotClass } from './typeDotClass'
 
 @customElement('vtm-sidebar')
 export class VtmSidebar extends LitElement {
@@ -235,6 +236,7 @@ export class VtmSidebar extends LitElement {
   private _watchId = 0
   private _refreshing = false
   private _refreshPending = false
+  private _changedPaths = new Set<string>()
 
   connectedCallback() {
     super.connectedCallback()
@@ -277,6 +279,7 @@ export class VtmSidebar extends LitElement {
   }
 
   private _onFilesChanged(paths: string[]) {
+    paths.forEach(path => this._changedPaths.add(path))
     void this._refreshTree()
     this.dispatchEvent(
       new CustomEvent<string[]>('campaign-files-changed', { detail: paths, bubbles: true, composed: true }),
@@ -291,12 +294,16 @@ export class VtmSidebar extends LitElement {
     this._refreshing = true
     do {
       this._refreshPending = false
-      const root = this.rootPath
+      const previous = this.tree
+      if (!previous) break
+      const changed = [...this._changedPaths]
+      this._changedPaths.clear()
       try {
-        const tree = await this.blc.listFolderTree(root)
-        if (root === this.rootPath) this.tree = tree
+        const tree = await this.blc.refreshFolderTree(previous, changed)
+        if (previous.path === this.rootPath) this.tree = tree
       } catch {
-        // Something vanished mid-listing — keep the previous tree.
+        // Something vanished mid-listing — keep the previous tree and retry these paths next time.
+        changed.forEach(path => this._changedPaths.add(path))
       }
     } while (this._refreshPending)
     this._refreshing = false
@@ -317,6 +324,7 @@ export class VtmSidebar extends LitElement {
 
   private async _openFolder(folder: string) {
     this._unwatch()
+    this._changedPaths.clear()
     this.rootPath = folder
     this.tree = await this.blc.listFolderTree(folder)
     this.openDirs = new Set([folder])
@@ -419,11 +427,6 @@ export class VtmSidebar extends LitElement {
     }
   }
 
-  private _typeClass(type: VtmdType | null): string {
-    if (!type) return 'type-unknown'
-    return `type-${type}`
-  }
-
   private _renderFileEntry(entry: FileEntry, parentIndent: number): TemplateResult {
     const name = entry.path.split('/').pop()?.replace(/\.vtmd$/, '') ?? entry.path
     return html`
@@ -432,7 +435,7 @@ export class VtmSidebar extends LitElement {
         style="padding-left: ${parentIndent + 26}px"
         @click=${() => this.handleFileClick(entry.path)}
       >
-        <span class="type-dot ${this._typeClass(entry.type)}"></span>
+        <span class="type-dot ${typeDotClass(entry)}"></span>
         <span class="file-name">${name}</span>
       </li>
     `
@@ -537,7 +540,7 @@ export class VtmSidebar extends LitElement {
         ${this.tree
           ? html`<ul class="tree">${this._renderNode(this.tree, 0)}</ul>`
           : this.rootPath && !this.errorMsg
-            ? html`<p class="empty">No se encontraron ficheros .vtmd</p>`
+            ? html`<p class="empty">No se encontraron documentos</p>`
             : ''}
       </div>
     `

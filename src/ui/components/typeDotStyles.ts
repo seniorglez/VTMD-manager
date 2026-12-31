@@ -14,5 +14,6 @@ export const typeDotStyles = css`
   .type-module    { background: #6b3a1a; }
   .type-campaign  { background: #6b1a1a; }
   .type-map       { background: #1a5a6b; }
+  .type-markdown  { background: #7a7a7a; }
   .type-unknown   { background: #3a3a3a; }
 `

@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { ok, err } from 'neverthrow'
 import { CampaignBLC, VtmdError, VtmdType } from '../../domain/campaign/CampaignBLC'
 import { VtmViewer } from './vtm-viewer'
+import { openUrl } from '@tauri-apps/plugin-opener'
 
 vi.mock('@tauri-apps/plugin-opener', () => ({ openUrl: vi.fn() }))
 vi.mock('./vtm-map-viewer', () => ({ VtmMapViewer: class {} }))
@@ -91,5 +92,58 @@ describe('VtmViewer.refreshFromDisk', () => {
     await refresh()
     expect(text()).toBe('original')
     expect(viewer.shadowRoot!.querySelector('.error')).toBeNull()
+  })
+})
+
+describe('VtmViewer links', () => {
+  let viewer: VtmViewer
+  const selected = vi.fn()
+
+  async function click(href: string) {
+    const blc = {
+      openFile: async (path: string) => ok({ type: null, body: '', filePath: path, rawContent: '' }),
+      render: () => `<a href="${href}">link</a>`,
+    }
+    viewer.blc = blc as unknown as CampaignBLC
+    await viewer.load('/camp/docs/index.md')
+    await viewer.updateComplete
+    const event = new MouseEvent('click', { bubbles: true, composed: true, cancelable: true })
+    viewer.shadowRoot!.querySelector('article a')!.dispatchEvent(event)
+    expect(event.defaultPrevented).toBe(true)
+  }
+
+  beforeEach(() => {
+    selected.mockReset()
+    vi.mocked(openUrl).mockReset().mockResolvedValue(undefined)
+    viewer = new VtmViewer()
+    viewer.addEventListener('vtmd-file-selected', e => selected((e as CustomEvent<string>).detail))
+    document.body.append(viewer)
+  })
+
+  afterEach(() => { viewer.remove() })
+
+  it.each([
+    ['../npcs/morgana.vtmd', '/camp/npcs/morgana.vtmd'],
+    ['guia.md#reglas', '/camp/docs/guia.md'],
+    ['Acto%201/plan.md', '/camp/docs/Acto 1/plan.md'],
+  ])('opens %s as a document', async (href, path) => {
+    await click(href)
+    expect(selected).toHaveBeenCalledWith(path)
+  })
+
+  it('never leaves the app through links to other files', async () => {
+    await click('foto.png')
+    expect(selected).not.toHaveBeenCalled()
+  })
+
+  it('opens web links in the browser, even those ending in .md', async () => {
+    await click('https://example.com/README.md')
+    expect(openUrl).toHaveBeenCalledWith('https://example.com/README.md')
+    expect(selected).not.toHaveBeenCalled()
+  })
+
+  it('marks plain Markdown so it gets its own styles', async () => {
+    await click('x.md')
+    expect(viewer.shadowRoot!.querySelector('article')!.className).toBe('markdown')
   })
 })

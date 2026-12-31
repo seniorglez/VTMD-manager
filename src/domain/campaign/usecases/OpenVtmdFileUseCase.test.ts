@@ -74,4 +74,10 @@ describe('OpenVtmdFileUseCase', () => {
       expect(doc.body).toContain('Actual body')
     })
   })
+
+  it('plain Markdown needs no header and keeps its first line', () => {
+    const content = '# vtmd:npc\n\ntext'
+    const result = useCase.execute(content, '/docs/README.md')
+    expect(result._unsafeUnwrap()).toEqual({ type: null, body: content, filePath: '/docs/README.md', rawContent: content })
+  })
 })

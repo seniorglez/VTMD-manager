@@ -19,11 +19,13 @@ describe('VtmSidebar auto refresh', () => {
   let sidebar: VtmSidebar
   let emit: (paths: string[]) => void
   const stops: ReturnType<typeof vi.fn>[] = []
+  const listFolderTree = vi.fn()
   const blc = {
     loadLastFolder: vi.fn(),
     saveLastFolder: vi.fn(),
     pickFolder: vi.fn(),
-    listFolderTree: vi.fn(),
+    listFolderTree,
+    refreshFolderTree: vi.fn((previous: FolderNode, _changed: string[]) => listFolderTree(previous.path)),
     watchFolder: vi.fn(),
   }
 
@@ -77,6 +79,22 @@ describe('VtmSidebar auto refresh', () => {
     finishFirst(tree('/camp', 'b'))
     await vi.waitFor(() => expect(names()).toEqual(['c']))
     expect(blc.listFolderTree).toHaveBeenCalledTimes(2)
+  })
+
+  it('passes on the changed paths, and retries them if the refresh fails', async () => {
+    blc.refreshFolderTree.mockClear()
+    blc.listFolderTree.mockRejectedValueOnce(new Error('vanished'))
+    emit(['/camp/x.vtmd'])
+    await new Promise(resolve => setTimeout(resolve))
+    expect(names()).toEqual(['a'])
+    emit(['/camp/y.vtmd'])
+    await new Promise(resolve => setTimeout(resolve))
+    emit(['/camp/z.vtmd'])
+    expect(blc.refreshFolderTree.mock.calls.map(call => call[1])).toEqual([
+      ['/camp/x.vtmd'],
+      ['/camp/x.vtmd', '/camp/y.vtmd'],
+      ['/camp/z.vtmd'],
+    ])
   })
 
   it('stops watching the previous folder when another one is opened', async () => {

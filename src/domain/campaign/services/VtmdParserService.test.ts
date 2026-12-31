@@ -412,3 +412,13 @@ describe('data-vtmd-dice attributes for dice pool', () => {
     expect(html).toContain('data-vtmd-label="Dexterity"')
   })
 })
+
+describe('VtmdParserService.renderPlain', () => {
+  it('renders standard Markdown and leaves VTMD tags as text', () => {
+    const html = new VtmdParserService().renderPlain('# Título\n\n| a |\n|---|\n| b |\n\n::secret[oculto]')
+    expect(html).toContain('<h1>Título</h1>')
+    expect(html).toContain('<table>')
+    expect(html).toContain('::secret[oculto]')
+    expect(html).not.toContain('vtmd-secret')
+  })
+})

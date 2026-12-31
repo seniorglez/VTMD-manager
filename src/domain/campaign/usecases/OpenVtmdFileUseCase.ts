@@ -2,6 +2,7 @@ import { Result, ok, err } from 'neverthrow'
 import { VtmdDocument } from '../models/VtmdDocument'
 import { VtmdType } from '../models/VtmdType'
 import { VtmdError } from '../models/VtmdError'
+import { isMarkdownPath } from '../services/isMarkdownPath'
 
 const TYPE_MAP: Record<string, VtmdType> = {
   character: VtmdType.Character,
@@ -14,6 +15,10 @@ const TYPE_MAP: Record<string, VtmdType> = {
 
 export class OpenVtmdFileUseCase {
   execute(content: string, filePath: string): Result<VtmdDocument, VtmdError> {
+    if (isMarkdownPath(filePath)) {
+      return ok({ type: null, body: content, filePath, rawContent: content })
+    }
+
     const lines = content.split('\n')
     const firstLine = lines[0]?.trim() ?? ''
     const match = firstLine.match(/^#\s+vtmd:(\w+)\s*$/)

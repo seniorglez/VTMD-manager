@@ -3,12 +3,14 @@ import { OpenVtmdFileUseCase } from './usecases/OpenVtmdFileUseCase'
 import { OpenCampaignFolderUseCase } from './usecases/OpenCampaignFolderUseCase'
 import { SaveVtmdFileUseCase } from './usecases/SaveVtmdFileUseCase'
 import { ListFolderTreeUseCase } from './usecases/ListFolderTreeUseCase'
+import { RefreshFolderTreeUseCase } from './usecases/RefreshFolderTreeUseCase'
 import { CreateVtmdFileUseCase } from './usecases/CreateVtmdFileUseCase'
 import { CreateDirectoryUseCase } from './usecases/CreateDirectoryUseCase'
 import { ParseCampaignMapUseCase } from './usecases/ParseCampaignMapUseCase'
 import { WatchCampaignFolderUseCase } from './usecases/WatchCampaignFolderUseCase'
 import { SearchCampaignFilesUseCase } from './usecases/SearchCampaignFilesUseCase'
 import { VtmdParserService } from './services/VtmdParserService'
+import { isMarkdownPath } from './services/isMarkdownPath'
 import { VtmdDocument } from './models/VtmdDocument'
 import { VtmdError } from './models/VtmdError'
 import { VtmdType } from './models/VtmdType'
@@ -25,6 +27,7 @@ export type { Point } from './models/Point'
 export type { LegendEntry } from './models/LegendEntry'
 export { VtmdType } from './models/VtmdType'
 export { VtmdError } from './models/VtmdError'
+export { isMarkdownPath } from './services/isMarkdownPath'
 
 interface CampaignRepositoryPort {
   pickFile(): Promise<string | null>
@@ -53,6 +56,7 @@ export class CampaignBLC {
     private readonly parseCampaignMap: ParseCampaignMapUseCase,
     private readonly watchCampaignFolder: WatchCampaignFolderUseCase,
     private readonly searchCampaignFiles: SearchCampaignFilesUseCase,
+    private readonly refreshFolderTreeUseCase: RefreshFolderTreeUseCase,
   ) {}
 
   pickFile(): Promise<string | null> {
@@ -77,10 +81,11 @@ export class CampaignBLC {
   }
 
   render(doc: VtmdDocument): string {
-    return this.parser.render(doc.body)
+    return doc.type === null ? this.parser.renderPlain(doc.body) : this.parser.render(doc.body)
   }
 
-  renderRaw(rawContent: string): string {
+  renderRaw(rawContent: string, path: string): string {
+    if (isMarkdownPath(path)) return this.parser.renderPlain(rawContent)
     const body = rawContent.split('\n').slice(1).join('\n').trimStart()
     return this.parser.render(body)
   }
@@ -109,6 +114,10 @@ export class CampaignBLC {
 
   listFolderTree(folderPath: string): Promise<FolderNode> {
     return this.listFolderTreeUseCase.execute(folderPath)
+  }
+
+  refreshFolderTree(previous: FolderNode, changedPaths: string[]): Promise<FolderNode> {
+    return this.refreshFolderTreeUseCase.execute(previous, changedPaths)
   }
 
   watchFolder(folderPath: string, onChange: (paths: string[]) => void): Promise<() => void> {

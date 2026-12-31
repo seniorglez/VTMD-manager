@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { watch, readDir, readTextFile, DirEntry, WatchEvent } from '@tauri-apps/plugin-fs'
 import { TauriClient } from './TauriClient'
+import { VtmdType } from '../../domain/campaign/models/VtmdType'
 
 vi.mock('@tauri-apps/plugin-fs', () => ({ watch: vi.fn(), readDir: vi.fn(), readTextFile: vi.fn() }))
 
@@ -98,5 +99,29 @@ describe('TauriClient.listFolderTree', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     givenFolders({ '/camp': [dir('npcs')] })
     await expect(new TauriClient().listFolderTree('/camp')).rejects.toThrow('forbidden path: /camp/npcs')
+  })
+
+  it('lists .md files without reading them, and skips node_modules', async () => {
+    vi.mocked(readTextFile).mockClear()
+    givenFolders({ '/camp': [file('README.md'), dir('node_modules')] })
+    const tree = await new TauriClient().listFolderTree('/camp')
+    expect(tree.files).toEqual([{ path: '/camp/README.md', type: null }])
+    expect(tree.children).toEqual([])
+    expect(readTextFile).not.toHaveBeenCalled()
+  })
+
+  it('does not read again the files whose type is known', async () => {
+    vi.mocked(readTextFile).mockClear()
+    givenFolders({ '/camp': [dir('npcs'), file('a.vtmd')], '/camp/npcs': [file('b.vtmd')] })
+    const tree = await new TauriClient().listFolderTree('/camp', new Map([['/camp/npcs/b.vtmd', VtmdType.Map]]))
+    expect(tree.children[0]!.files).toEqual([{ path: '/camp/npcs/b.vtmd', type: 'map' }])
+    expect(vi.mocked(readTextFile).mock.calls).toEqual([['/camp/a.vtmd']])
+  })
+
+  it('flags folders holding files the app cannot open', async () => {
+    givenFolders({ '/camp': [dir('pdfs'), file('a.vtmd')], '/camp/pdfs': [file('core.pdf')] })
+    const tree = await new TauriClient().listFolderTree('/camp')
+    expect(tree.hasOtherFiles).toBe(false)
+    expect(tree.children[0]!.hasOtherFiles).toBe(true)
   })
 })

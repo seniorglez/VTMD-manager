@@ -232,6 +232,7 @@ function makeInlineExt(tag: string, render: RenderFn) {
 
 export class VtmdParserService {
   private readonly marked: Marked
+  private readonly plainMarked = new Marked()
 
   constructor() {
     const blockExts = [
@@ -278,6 +279,11 @@ export class VtmdParserService {
 
     this.marked = new Marked()
     this.marked.use({ extensions: [...blockExts, ...inlineExts] })
+  }
+
+  /** Standard Markdown: VTMD tags are left as text. */
+  renderPlain(markdown: string): string {
+    return this.plainMarked.parse(markdown) as string
   }
 
   render(markdown: string): string {

@@ -1,5 +1,6 @@
 import { TauriClient } from '../tauri/TauriClient'
 import { FolderNode } from '../../domain/campaign/models/FolderNode'
+import { VtmdType } from '../../domain/campaign/models/VtmdType'
 
 export class CampaignRepository {
   constructor(private readonly client: TauriClient) {}
@@ -24,8 +25,8 @@ export class CampaignRepository {
     return this.client.listVtmdFiles(folderPath)
   }
 
-  listFolderTree(folderPath: string): Promise<FolderNode> {
-    return this.client.listFolderTree(folderPath)
+  listFolderTree(folderPath: string, knownTypes?: ReadonlyMap<string, VtmdType>): Promise<FolderNode> {
+    return this.client.listFolderTree(folderPath, knownTypes)
   }
 
   watchFolder(folderPath: string, onPaths: (paths: string[]) => void): Promise<() => void> {

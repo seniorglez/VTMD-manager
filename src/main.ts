@@ -2,11 +2,13 @@ import { TauriClient } from './infrastructure/tauri/TauriClient'
 import { CampaignRepository } from './infrastructure/repositories/CampaignRepository'
 import { UpdaterRepository } from './infrastructure/repositories/UpdaterRepository'
 import { VtmdParserService } from './domain/campaign/services/VtmdParserService'
+import { FolderTreeService } from './domain/campaign/services/FolderTreeService'
 import { VtmdTemplateService } from './domain/campaign/services/VtmdTemplateService'
 import { OpenVtmdFileUseCase } from './domain/campaign/usecases/OpenVtmdFileUseCase'
 import { OpenCampaignFolderUseCase } from './domain/campaign/usecases/OpenCampaignFolderUseCase'
 import { SaveVtmdFileUseCase } from './domain/campaign/usecases/SaveVtmdFileUseCase'
 import { ListFolderTreeUseCase } from './domain/campaign/usecases/ListFolderTreeUseCase'
+import { RefreshFolderTreeUseCase } from './domain/campaign/usecases/RefreshFolderTreeUseCase'
 import { CreateVtmdFileUseCase } from './domain/campaign/usecases/CreateVtmdFileUseCase'
 import { CreateDirectoryUseCase } from './domain/campaign/usecases/CreateDirectoryUseCase'
 import { ParseCampaignMapUseCase } from './domain/campaign/usecases/ParseCampaignMapUseCase'
@@ -38,7 +40,9 @@ const templateService = new VtmdTemplateService()
 const openVtmdFile = new OpenVtmdFileUseCase()
 const openCampaignFolder = new OpenCampaignFolderUseCase(campaignRepository)
 const saveVtmdFile = new SaveVtmdFileUseCase(campaignRepository)
-const listFolderTree = new ListFolderTreeUseCase(campaignRepository)
+const folderTreeService = new FolderTreeService()
+const listFolderTree = new ListFolderTreeUseCase(campaignRepository, folderTreeService)
+const refreshFolderTree = new RefreshFolderTreeUseCase(campaignRepository, folderTreeService)
 const createVtmdFile = new CreateVtmdFileUseCase(campaignRepository, templateService)
 const createDirectory = new CreateDirectoryUseCase(campaignRepository)
 const mapDocumentParserService = new MapDocumentParserService()
@@ -57,6 +61,7 @@ const campaignBLC = new CampaignBLC(
   parseCampaignMap,
   watchCampaignFolder,
   searchCampaignFiles,
+  refreshFolderTree,
 )
 
 const diceRollerService = new DiceRollerService()

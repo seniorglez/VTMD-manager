@@ -1,7 +1,7 @@
 import { LitElement, html, css } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
 import { unsafeHTML } from 'lit/directives/unsafe-html.js'
-import { CampaignBLC, VtmdError, VtmdType, VtmdDocument, CampaignMap } from '../../domain/campaign/CampaignBLC'
+import { CampaignBLC, VtmdError, VtmdType, VtmdDocument, CampaignMap, isMarkdownPath } from '../../domain/campaign/CampaignBLC'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { resolveRelativePath } from './resolvePath'
 import { VtmMapViewer } from './vtm-map-viewer'
@@ -269,6 +269,27 @@ export class VtmViewer extends LitElement {
       cursor: pointer;
     }
     article a[href$=".vtmd"]:hover { text-decoration: underline; }
+    /* ── Plain Markdown ── */
+    .markdown h4, .markdown h5, .markdown h6 { color: #a89880; margin: 16px 0 6px; }
+    .markdown ol { padding-left: 24px; margin-bottom: 12px; }
+    .markdown code {
+      background: #111;
+      border-radius: 2px;
+      padding: 1px 5px;
+      font-size: 0.85em;
+    }
+    .markdown pre {
+      background: #111;
+      border: 1px solid #2a2a2a;
+      border-radius: 2px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      overflow-x: auto;
+    }
+    .markdown pre code { background: none; padding: 0; }
+    .markdown table { border-collapse: collapse; margin-bottom: 14px; font-size: 0.88rem; }
+    .markdown th, .markdown td { border: 1px solid #2a2a2a; padding: 5px 10px; text-align: left; }
+    .markdown th { color: #d4c4ac; background: #161616; }
     /* ── Dice-pool clickable elements ── */
     article [data-vtmd-dice] {
       cursor: pointer;
@@ -519,7 +540,7 @@ export class VtmViewer extends LitElement {
               },
             )
           } else {
-            this.renderedHtml = this.blc.renderRaw(this.draftContent)
+            this.renderedHtml = this.blc.renderRaw(this.draftContent, this.currentPath)
           }
         },
         () => {
@@ -544,15 +565,32 @@ export class VtmViewer extends LitElement {
     )
   }
 
+  private _renderArticle(content: string) {
+    return html`<article
+      class=${isMarkdownPath(this.currentPath) ? 'markdown' : ''}
+      @click=${this._onArticleClick}
+    >${unsafeHTML(this._neutraliseExternalLinks(content))}</article>`
+  }
+
+  /** Path of the linked document, or null when the link does not point to one. */
+  private _documentPath(href: string): string | null {
+    let path = href.replace(/[?#].*$/, '')
+    try {
+      path = decodeURIComponent(path)
+    } catch {
+      // Not URL-encoded: use it as written.
+    }
+    return /\.(vtmd|md)$/i.test(path) ? resolveRelativePath(this.currentPath, path) : null
+  }
+
   private _onArticleClick(e: MouseEvent) {
     const path = e.composedPath() as Element[]
 
-    const anchor = path.find(
-      el => el instanceof HTMLAnchorElement && el.getAttribute('href')?.endsWith('.vtmd')
-    ) as HTMLAnchorElement | undefined
-    if (anchor) {
-      e.preventDefault()
-      const resolved = resolveRelativePath(this.currentPath, anchor.getAttribute('href')!)
+    const anchor = path.find(el => el instanceof HTMLAnchorElement) as HTMLAnchorElement | undefined
+    // Following any link natively would replace the app itself.
+    if (anchor) e.preventDefault()
+    const resolved = anchor && this._documentPath(anchor.getAttribute('href') ?? '')
+    if (resolved) {
       this.dispatchEvent(new CustomEvent('vtmd-file-selected', {
         detail: resolved,
         bubbles: true,
@@ -634,7 +672,7 @@ export class VtmViewer extends LitElement {
               ></vtm-map-viewer>
             ` : html`
               <div class="preview-scroll">
-                <article>${unsafeHTML(this.blc.renderRaw(this.draftContent))}</article>
+                ${this._renderArticle(this.blc.renderRaw(this.draftContent, this.currentPath))}
               </div>
             `}
           </div>
@@ -658,7 +696,7 @@ export class VtmViewer extends LitElement {
               </details>` : ''}
           ` : ''}
           ${this.renderedHtml
-            ? html`<article @click=${this._onArticleClick}>${unsafeHTML(this._neutraliseExternalLinks(this.renderedHtml))}</article>`
+            ? this._renderArticle(this.renderedHtml)
             : this.currentPath
               ? html`<p class="empty">El fichero no tiene contenido aún. Pulsa ✏ Editar para empezar a escribir.</p>`
               : html`<p class="empty">Selecciona un fichero para visualizarlo.</p>`}

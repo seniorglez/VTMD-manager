@@ -4,6 +4,7 @@ import { readTextFile, readDir, writeTextFile, mkdir, exists, watch } from '@tau
 import { FolderNode } from '../../domain/campaign/models/FolderNode'
 import { FileEntry } from '../../domain/campaign/models/FileEntry'
 import { VtmdType } from '../../domain/campaign/models/VtmdType'
+import { isMarkdownPath } from '../../domain/campaign/services/isMarkdownPath'
 
 export class TauriClient {
   async pickFile(): Promise<string | null> {
@@ -71,24 +72,30 @@ export class TauriClient {
     }
   }
 
-  async listFolderTree(folderPath: string): Promise<FolderNode> {
+  /** Files present in `knownTypes` are listed without reading them again. */
+  async listFolderTree(
+    folderPath: string,
+    knownTypes: ReadonlyMap<string, VtmdType> = new Map(),
+  ): Promise<FolderNode> {
     try {
-      const entries = await readDir(folderPath)
-      const files: FileEntry[] = []
-      const children: FolderNode[] = []
-      for (const entry of entries) {
-        if (typeof entry.name !== 'string') continue
+      const entries = (await readDir(folderPath)).filter(
         // Tauri's scopes reject dotfiles on Unix, so descending into `.git` would fail the whole tree.
-        if (entry.name.startsWith('.')) continue
-        if (entry.isDirectory) {
-          children.push(await this.listFolderTree(`${folderPath}/${entry.name}`))
-        } else if (entry.name.endsWith('.vtmd') && entry.name.replace(/\.vtmd$/, '')) {
+        entry => typeof entry.name === 'string' && !entry.name.startsWith('.') && entry.name !== 'node_modules',
+      )
+      const folders = entries.filter(entry => entry.isDirectory)
+      const documents = entries.filter(entry => !entry.isDirectory && /.\.(vtmd|md)$/i.test(entry.name))
+      const [files, children] = await Promise.all([
+        Promise.all(documents.map(async (entry): Promise<FileEntry> => {
           const path = `${folderPath}/${entry.name}`
-          files.push({ path, type: await this._peekVtmdType(path) })
-        }
-      }
+          const known = knownTypes.get(path)
+          if (known) return { path, type: known }
+          return { path, type: isMarkdownPath(path) ? null : await this._peekVtmdType(path) }
+        })),
+        Promise.all(folders.map(entry => this.listFolderTree(`${folderPath}/${entry.name}`, knownTypes))),
+      ])
+      const hasOtherFiles = folders.length + documents.length < entries.length
       const name = folderPath.split('/').pop() ?? folderPath
-      return { name, path: folderPath, files, children }
+      return { name, path: folderPath, files, children, hasOtherFiles }
     } catch (cause) {
       const msg = `[TauriClient.listFolderTree] folderPath="${folderPath}" → ${cause}`
       console.error(msg, cause)

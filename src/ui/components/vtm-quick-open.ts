@@ -2,6 +2,7 @@ import { LitElement, html, css } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
 import { CampaignBLC, FileEntry, FolderNode } from '../../domain/campaign/CampaignBLC'
 import { typeDotStyles } from './typeDotStyles'
+import { typeDotClass } from './typeDotClass'
 
 const MAX_RESULTS = 50
 
@@ -131,7 +132,7 @@ export class VtmQuickOpen extends LitElement {
               const name = segments.pop()!.replace(/\.vtmd$/, '')
               return html`
                 <li class=${i === this.activeIndex ? 'active' : ''} @click=${() => this._open(file)}>
-                  <span class="type-dot type-${file.type ?? 'unknown'}"></span>
+                  <span class="type-dot ${typeDotClass(file)}"></span>
                   <span class="name">${name}</span>
                   <span class="folder">${segments.join('/')}</span>
                 </li>
