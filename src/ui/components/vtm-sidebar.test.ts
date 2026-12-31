@@ -87,3 +87,29 @@ describe('VtmSidebar auto refresh', () => {
     expect(stops[1]).not.toHaveBeenCalled()
   })
 })
+
+describe('VtmSidebar last campaign', () => {
+  async function mount(blc: object) {
+    const sidebar = new VtmSidebar()
+    sidebar.blc = blc as CampaignBLC
+    document.body.append(sidebar)
+    await new Promise(resolve => setTimeout(resolve))
+    await sidebar.updateComplete
+    const error = sidebar.shadowRoot!.querySelector('pre')?.textContent
+    sidebar.remove()
+    return error
+  }
+
+  it('explains why the last campaign could not be opened', async () => {
+    const error = await mount({
+      loadLastFolder: async () => '/gone',
+      listFolderTree: async () => { throw new Error('not found') },
+    })
+    expect(error).toContain('/gone')
+    expect(error).toContain('not found')
+  })
+
+  it('shows no error when there is no last campaign', async () => {
+    expect(await mount({ loadLastFolder: async () => null })).toBeUndefined()
+  })
+})

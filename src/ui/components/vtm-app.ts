@@ -50,7 +50,8 @@ export class VtmApp extends LitElement {
       flex-shrink: 0;
     }
     .empty-state {
-      flex: 1;
+      position: absolute;
+      inset: 0;
       display: flex;
       align-items: center;
       justify-content: center;

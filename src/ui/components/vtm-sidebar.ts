@@ -291,14 +291,15 @@ export class VtmSidebar extends LitElement {
   }
 
   private async _openLastFolder() {
+    let lastFolder: string | null = null
     try {
-      const lastFolder = await this.blc.loadLastFolder()
+      lastFolder = await this.blc.loadLastFolder()
       if (!lastFolder) return
       await this._openFolder(lastFolder)
-    } catch {
-      // Stale/missing remembered folder — fall back to the empty state silently.
+    } catch (e) {
       this.rootPath = ''
       this.tree = null
+      this.errorMsg = `No se pudo abrir la última campaña (${lastFolder ?? 'desconocida'}): ${e}`
     }
   }
 

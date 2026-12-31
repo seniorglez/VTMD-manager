@@ -28,8 +28,24 @@ jobs:
             echo "New version v$VERSION — will release."
           fi
 
-  create-release:
+  test:
     needs: check-version
+    if: needs.check-version.outputs.should-release == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+      - run: npx tsc
+      - run: npm test
+
+  create-release:
+    needs: [check-version, test]
     if: needs.check-version.outputs.should-release == 'true'
     runs-on: ubuntu-latest
     permissions:
