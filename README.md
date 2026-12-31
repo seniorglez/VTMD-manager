@@ -8,6 +8,7 @@ A desktop application for managing **Vampire: The Masquerade V20** tabletop RPG 
 
 - **VTMD format** — extended Markdown for campaign documents (PCs, NPCs, chapters, modules, campaigns)
 - **Folder tree browser** — visualise and navigate your campaign directory structure in the sidebar; colour-coded by document type
+- **Quick open** — press Ctrl+P (Cmd+P on macOS) to find any document by name or folder
 - **Tab system** — open multiple documents simultaneously and switch between them; unsaved changes are tracked per tab
 - **File & directory creation** — create new VTMD files (with pre-populated templates) and folders directly from the sidebar
 - **Internal links** — link VTMD documents to each other with standard Markdown; clicking opens the target in a new tab

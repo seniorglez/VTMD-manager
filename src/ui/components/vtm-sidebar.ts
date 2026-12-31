@@ -2,10 +2,11 @@ import { LitElement, html, css, TemplateResult } from 'lit'
 import { customElement, property, state } from 'lit/decorators.js'
 import { CampaignBLC, FolderNode, FileEntry } from '../../domain/campaign/CampaignBLC'
 import { VtmdType } from '../../domain/campaign/CampaignBLC'
+import { typeDotStyles } from './typeDotStyles'
 
 @customElement('vtm-sidebar')
 export class VtmSidebar extends LitElement {
-  static styles = css`
+  static styles = [typeDotStyles, css`
     :host {
       display: flex;
       flex-direction: column;
@@ -113,23 +114,10 @@ export class VtmSidebar extends LitElement {
       background: #222;
       border-left-color: #555;
     }
-    .file-item .type-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 1px;
-      flex-shrink: 0;
-    }
     .file-item .file-name {
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .type-character { background: #1a6b3a; }
-    .type-npc       { background: #4a6b1a; }
-    .type-chapter   { background: #1a3a6b; }
-    .type-module    { background: #6b3a1a; }
-    .type-campaign  { background: #6b1a1a; }
-    .type-map       { background: #1a5a6b; }
-    .type-unknown   { background: #3a3a3a; }
     .create-form {
       display: flex;
       flex-direction: column;
@@ -214,7 +202,20 @@ export class VtmSidebar extends LitElement {
       padding: 6px;
       border-radius: 2px;
     }
-  `
+    .search-btn {
+      width: 100%;
+      margin-top: 6px;
+      padding: 6px 12px;
+      background: none;
+      border: 1px solid #2a2a2a;
+      border-radius: 2px;
+      color: #9b8a76;
+      font-family: inherit;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .search-btn:hover { color: #c8b8a2; border-color: #6b5e4e; }
+  `]
 
   @property({ attribute: false }) declare blc: CampaignBLC
 
@@ -243,6 +244,17 @@ export class VtmSidebar extends LitElement {
   disconnectedCallback() {
     super.disconnectedCallback()
     this._unwatch()
+  }
+
+  updated(changed: Map<string, unknown>) {
+    if (!changed.has('tree')) return
+    this.dispatchEvent(
+      new CustomEvent<FolderNode | null>('campaign-tree-changed', { detail: this.tree, bubbles: true, composed: true }),
+    )
+  }
+
+  private _requestQuickOpen() {
+    this.dispatchEvent(new CustomEvent('open-quick-open', { bubbles: true, composed: true }))
   }
 
   private _unwatch() {
@@ -514,6 +526,8 @@ export class VtmSidebar extends LitElement {
         <button class="open-btn" @click=${this.handleSelectFolder} ?disabled=${this.loading}>
           ${this.loading ? 'Cargando…' : 'Seleccionar carpeta'}
         </button>
+        ${this.tree ? html`
+          <button class="search-btn" @click=${this._requestQuickOpen}>Buscar fichero (Ctrl+P)</button>` : ''}
         ${this.rootPath ? html`<p class="folder-name">${this.rootPath.split('/').pop()}</p>` : ''}
         ${this.errorMsg ? html`
           <details open>

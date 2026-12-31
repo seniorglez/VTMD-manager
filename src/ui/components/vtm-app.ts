@@ -1,6 +1,6 @@
 import { LitElement, html, css } from 'lit'
 import { customElement, property, state, query, queryAll } from 'lit/decorators.js'
-import { CampaignBLC } from '../../domain/campaign/CampaignBLC'
+import { CampaignBLC, FolderNode } from '../../domain/campaign/CampaignBLC'
 import { CombatBLC } from '../../domain/combat/CombatBLC'
 import { UpdaterBLC } from '../../domain/updater/UpdaterBLC'
 import { MapImportBLC } from '../../domain/mapimport/MapImportBLC'
@@ -10,6 +10,7 @@ import { VtmDiceTray } from './vtm-dice-tray'
 import { VtmTabBar, TabEntry } from './vtm-tab-bar'
 import { VtmUpdateNotifier } from './vtm-update-notifier'
 import { VtmMapImport } from './vtm-map-import'
+import { VtmQuickOpen } from './vtm-quick-open'
 
 @customElement('vtm-app')
 export class VtmApp extends LitElement {
@@ -71,9 +72,39 @@ export class VtmApp extends LitElement {
   @state() private activeTab = ''
   @state() private dirtyTabs = new Set<string>()
   @state() private mapImportFolder: string | null = null
+  @state() private quickOpen = false
+
+  private _tree: FolderNode | null = null
 
   @query('vtm-dice-tray') private diceTray!: VtmDiceTray
   @queryAll('vtm-viewer') private viewers!: NodeListOf<VtmViewer>
+
+  private _onKeyDown = (e: KeyboardEvent) => {
+    if (e.key.toLowerCase() !== 'p' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return
+    // Always swallow it: otherwise the webview would open its print dialog.
+    e.preventDefault()
+    if (this.quickOpen) this.quickOpen = false
+    else this._openQuickOpen()
+  }
+
+  connectedCallback() {
+    super.connectedCallback()
+    document.addEventListener('keydown', this._onKeyDown)
+  }
+
+  disconnectedCallback() {
+    super.disconnectedCallback()
+    document.removeEventListener('keydown', this._onKeyDown)
+  }
+
+  private _openQuickOpen() {
+    if (this._tree && !this.mapImportFolder) this.quickOpen = true
+  }
+
+  private handleTreeChanged(e: Event) {
+    this._tree = (e as CustomEvent<FolderNode | null>).detail
+    if (!this._tree) this.quickOpen = false
+  }
 
   private _viewerFor(path: string): VtmViewer | undefined {
     return Array.from(this.viewers).find(v => v.dataset['path'] === path)
@@ -154,6 +185,8 @@ export class VtmApp extends LitElement {
         <vtm-sidebar
           .blc=${this.campaignBlc}
           @campaign-files-changed=${this.handleFilesChanged}
+          @campaign-tree-changed=${this.handleTreeChanged}
+          @open-quick-open=${this._openQuickOpen}
         ></vtm-sidebar>
 
         <div
@@ -196,9 +229,18 @@ export class VtmApp extends LitElement {
           @map-saved=${this.handleMapSaved}
         ></vtm-map-import>
       ` : ''}
+
+      ${this.quickOpen ? html`
+        <vtm-quick-open
+          .blc=${this.campaignBlc}
+          .tree=${this._tree}
+          @vtmd-file-selected=${this.handleFileSelected}
+          @quick-open-close=${() => { this.quickOpen = false }}
+        ></vtm-quick-open>
+      ` : ''}
     `
   }
 }
 
 // Suppress unused import warnings — these imports register the custom elements
-export { VtmSidebar, VtmViewer, VtmDiceTray, VtmTabBar, VtmUpdateNotifier, VtmMapImport }
+export { VtmSidebar, VtmViewer, VtmDiceTray, VtmTabBar, VtmUpdateNotifier, VtmMapImport, VtmQuickOpen }

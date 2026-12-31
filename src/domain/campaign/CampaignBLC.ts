@@ -7,11 +7,13 @@ import { CreateVtmdFileUseCase } from './usecases/CreateVtmdFileUseCase'
 import { CreateDirectoryUseCase } from './usecases/CreateDirectoryUseCase'
 import { ParseCampaignMapUseCase } from './usecases/ParseCampaignMapUseCase'
 import { WatchCampaignFolderUseCase } from './usecases/WatchCampaignFolderUseCase'
+import { SearchCampaignFilesUseCase } from './usecases/SearchCampaignFilesUseCase'
 import { VtmdParserService } from './services/VtmdParserService'
 import { VtmdDocument } from './models/VtmdDocument'
 import { VtmdError } from './models/VtmdError'
 import { VtmdType } from './models/VtmdType'
 import { FolderNode } from './models/FolderNode'
+import { FileEntry } from './models/FileEntry'
 import { CampaignMap } from './models/CampaignMap'
 
 export type { VtmdDocument } from './models/VtmdDocument'
@@ -50,6 +52,7 @@ export class CampaignBLC {
     private readonly createDirectoryUseCase: CreateDirectoryUseCase,
     private readonly parseCampaignMap: ParseCampaignMapUseCase,
     private readonly watchCampaignFolder: WatchCampaignFolderUseCase,
+    private readonly searchCampaignFiles: SearchCampaignFilesUseCase,
   ) {}
 
   pickFile(): Promise<string | null> {
@@ -110,6 +113,10 @@ export class CampaignBLC {
 
   watchFolder(folderPath: string, onChange: (paths: string[]) => void): Promise<() => void> {
     return this.watchCampaignFolder.execute(folderPath, onChange)
+  }
+
+  searchFiles(tree: FolderNode, query: string): FileEntry[] {
+    return this.searchCampaignFiles.execute(tree, query)
   }
 
   createFile(
