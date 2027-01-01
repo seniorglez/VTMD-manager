@@ -1,5 +1,6 @@
 import { LitElement, html, css } from 'lit'
 import { customElement, property, state, query, queryAll } from 'lit/decorators.js'
+import { repeat } from 'lit/directives/repeat.js'
 import { CampaignBLC, FolderNode } from '../../domain/campaign/CampaignBLC'
 import { CombatBLC } from '../../domain/combat/CombatBLC'
 import { UpdaterBLC } from '../../domain/updater/UpdaterBLC'
@@ -80,6 +81,11 @@ export class VtmApp extends LitElement {
   @queryAll('vtm-viewer') private viewers!: NodeListOf<VtmViewer>
 
   private _onKeyDown = (e: KeyboardEvent) => {
+    if (e.key.toLowerCase() === 'w' && (e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey) {
+      e.preventDefault()
+      this._closeAllTabs()
+      return
+    }
     if (e.key.toLowerCase() !== 'p' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return
     // Always swallow it: otherwise the webview would open its print dialog.
     e.preventDefault()
@@ -161,6 +167,13 @@ export class VtmApp extends LitElement {
     }
   }
 
+  /** Tabs with unsaved changes stay open so no work is lost. */
+  private _closeAllTabs() {
+    const next = this.tabs.filter(t => this.dirtyTabs.has(t.path))
+    this.tabs = next
+    if (!next.some(t => t.path === this.activeTab)) this.activeTab = next[0]?.path ?? ''
+  }
+
   private handleDirtyChanged(e: Event) {
     const { path, dirty } = (e as CustomEvent<{ path: string; dirty: boolean }>).detail
     const next = new Set(this.dirtyTabs)
@@ -184,6 +197,7 @@ export class VtmApp extends LitElement {
       >
         <vtm-sidebar
           .blc=${this.campaignBlc}
+          .activeFile=${this.activeTab}
           @campaign-files-changed=${this.handleFilesChanged}
           @campaign-tree-changed=${this.handleTreeChanged}
           @open-quick-open=${this._openQuickOpen}
@@ -201,13 +215,14 @@ export class VtmApp extends LitElement {
               .dirtyTabs=${this.dirtyTabs}
               @tab-activate=${this.handleTabActivate}
               @tab-close=${this.handleTabClose}
+              @tab-close-all=${this._closeAllTabs}
             ></vtm-tab-bar>
           ` : ''}
 
           <div class="viewers">
             ${this.tabs.length === 0 ? html`
               <div class="empty-state">Selecciona un fichero para comenzar</div>
-            ` : this.tabs.map(tab => html`
+            ` : repeat(this.tabs, tab => tab.path, tab => html`
               <vtm-viewer
                 .blc=${this.campaignBlc}
                 data-path=${tab.path}

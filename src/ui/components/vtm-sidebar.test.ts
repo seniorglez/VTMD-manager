@@ -56,6 +56,20 @@ describe('VtmSidebar auto refresh', () => {
 
   afterEach(() => { sidebar.remove() })
 
+  it('marks only the active file and follows it', async () => {
+    blc.listFolderTree.mockResolvedValue(tree('/camp', 'a', 'b'))
+    emit(['/camp/sub/b.vtmd'])
+    await vi.waitFor(() => expect(names()).toEqual(['a', 'b']))
+    const marked = async (path: string) => {
+      sidebar.activeFile = path
+      await sidebar.updateComplete
+      return Array.from(sidebar.shadowRoot!.querySelectorAll('.file-item.active .file-name')).map(e => e.textContent)
+    }
+    expect(await marked('/camp/sub/a.vtmd')).toEqual(['a'])
+    expect(await marked('/camp/sub/b.vtmd')).toEqual(['b'])
+    expect(await marked('')).toEqual([])
+  })
+
   it('keeps folders expanded when the tree refreshes', async () => {
     expect(names()).toEqual(['a'])
     blc.listFolderTree.mockResolvedValue(tree('/camp', 'a', 'b'))

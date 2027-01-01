@@ -115,6 +115,11 @@ export class VtmSidebar extends LitElement {
       background: #222;
       border-left-color: #555;
     }
+    .file-item.active {
+      color: #e67e22;
+      background: #222;
+      border-left-color: #e67e22;
+    }
     .file-item .file-name {
       overflow: hidden;
       text-overflow: ellipsis;
@@ -219,6 +224,7 @@ export class VtmSidebar extends LitElement {
   `]
 
   @property({ attribute: false }) declare blc: CampaignBLC
+  @property({ attribute: false }) declare activeFile: string
 
   @state() private tree: FolderNode | null = null
   @state() private rootPath = ''
@@ -431,7 +437,7 @@ export class VtmSidebar extends LitElement {
     const name = entry.path.split('/').pop()?.replace(/\.vtmd$/, '') ?? entry.path
     return html`
       <li
-        class="file-item"
+        class="file-item ${this.activeFile === entry.path ? 'active' : ''}"
         style="padding-left: ${parentIndent + 26}px"
         @click=${() => this.handleFileClick(entry.path)}
       >

@@ -11,15 +11,34 @@ export class VtmTabBar extends LitElement {
   static styles = css`
     :host {
       display: flex;
-      align-items: flex-end;
+      align-items: stretch;
       background: #111;
       border-bottom: 1px solid #2a2a2a;
+      flex-shrink: 0;
+    }
+    .tabs {
+      display: flex;
+      align-items: flex-end;
+      flex: 1;
+      min-width: 0;
       overflow-x: auto;
       overflow-y: hidden;
-      flex-shrink: 0;
       scrollbar-width: none;
     }
-    :host::-webkit-scrollbar { display: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .close-all-btn {
+      flex-shrink: 0;
+      padding: 0 12px;
+      background: none;
+      border: none;
+      border-left: 1px solid #2a2a2a;
+      color: #9b8a76;
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 0.75rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .close-all-btn:hover { color: #c8b8a2; background: #161616; }
     .tab {
       display: flex;
       align-items: center;
@@ -40,9 +59,9 @@ export class VtmTabBar extends LitElement {
     }
     .tab:hover { color: #c8b8a2; background: #161616; }
     .tab.active {
-      color: #c8b8a2;
+      color: #e67e22;
       background: #1a1a1a;
-      border-top-color: #8b0000;
+      border-top-color: #e67e22;
     }
     .tab-label {
       overflow: hidden;
@@ -83,9 +102,13 @@ export class VtmTabBar extends LitElement {
     this.dispatchEvent(new CustomEvent<string>('tab-close', { detail: path, bubbles: true, composed: true }))
   }
 
+  private _closeAll() {
+    this.dispatchEvent(new CustomEvent('tab-close-all', { bubbles: true, composed: true }))
+  }
+
   render() {
     return html`
-      ${(this.tabs ?? []).map(tab => html`
+      <div class="tabs">${(this.tabs ?? []).map(tab => html`
         <div
           class="tab ${this.activeTab === tab.path ? 'active' : ''}"
           @click=${() => this._activate(tab.path)}
@@ -94,7 +117,12 @@ export class VtmTabBar extends LitElement {
           <span class="tab-label">${tab.label}</span>
           <button class="close-btn" @click=${(e: Event) => this._close(e, tab.path)}>×</button>
         </div>
-      `)}
+      `)}</div>
+      <button
+        class="close-all-btn"
+        title="Cerrar todas las pestañas sin cambios pendientes (Ctrl+Shift+W)"
+        @click=${this._closeAll}
+      >Cerrar todas</button>
     `
   }
 }
